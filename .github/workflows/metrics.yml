@@ -14,9 +14,16 @@ jobs:
     # permissions:
       # contents: write
     steps:
+      - name: Preparar la imagen verificada de métricas
+        env:
+          IMAGEN: ghcr.io/lowlighter/metrics@sha256:b8013996b12be3ea049fad2e18db6b31083575a197e43ed63a690a094b9164fb
+        run: |
+          docker pull "$IMAGEN"
+          docker tag "$IMAGEN" metrics:3.34.0
       - name: Profile
         uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # v3.34
         with:
+          use_prebuilt_image: 'no'
           # Your GitHub token
           # The following scopes are required:
           #  - public_access (default scope)
@@ -85,6 +92,7 @@ jobs:
       - name: Steam
         uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # v3.34
         with:
+          use_prebuilt_image: 'no'
           filename: metrics.plugin.steam.svg
           token: NOT_NEEDED
           base: ""
