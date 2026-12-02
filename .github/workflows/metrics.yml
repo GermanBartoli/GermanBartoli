@@ -21,7 +21,15 @@ jobs:
           IMAGEN: ghcr.io/lowlighter/metrics@sha256:b8013996b12be3ea049fad2e18db6b31083575a197e43ed63a690a094b9164fb
         run: |
           docker pull "$IMAGEN"
-          docker tag "$IMAGEN" metrics:3.34.0
+          # La versión 3.34 compara el tamaño de cada página con el límite total.
+          docker build --build-arg IMAGEN="$IMAGEN" -t metrics:3.34.0 - <<'DOCKERFILE'
+          ARG IMAGEN
+          FROM ${IMAGEN}
+          RUN archivo=/metrics/source/plugins/base/index.mjs && \
+              grep -Fq 'if (pushed < repositories)' "$archivo" && \
+              sed -i 's/if (pushed < repositories)/if (pushed < Math.min(repositories, _batch))/' "$archivo" && \
+              node --check "$archivo"
+          DOCKERFILE
       - name: Profile
         uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # v3.34
         with:
