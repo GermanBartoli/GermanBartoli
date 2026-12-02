@@ -11,9 +11,11 @@ on:
 jobs:
   github-metrics:
     runs-on: ubuntu-latest
-    # permissions:
-      # contents: write
+    permissions:
+      contents: write
     steps:
+      - name: Descargar el perfil
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Preparar la imagen verificada de métricas
         env:
           IMAGEN: ghcr.io/lowlighter/metrics@sha256:b8013996b12be3ea049fad2e18db6b31083575a197e43ed63a690a094b9164fb
@@ -24,6 +26,8 @@ jobs:
         uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # v3.34
         with:
           use_prebuilt_image: 'no'
+          output_action: none
+          plugins_errors_fatal: yes
           # Your GitHub token
           # The following scopes are required:
           #  - public_access (default scope)
@@ -54,19 +58,16 @@ jobs:
           # Languages          
           plugin_languages: yes
           plugin_languages_ignored: Rich Text Format, JSON, XML, TEXT, INI, Ant Build System, Microsoft Visual Studio Solution, JAR Manifest, SVG
-          plugin_languages_details: lines, bytes-size, percentage
+          plugin_languages_details: bytes-size, percentage
           plugin_languages_sections: most-used
           #, recently-used
-          plugin_languages_indepth: yes
-          commits_authoring: German Bartoli, germanbartoli, germanbartoli@users.noreply.github.com
           plugin_languages_limit: 8
-          plugin_languages_analysis_timeout: 30
           plugin_languages_categories: markup, programming, prose, data
           plugin_languages_colors: github
           plugin_languages_recent_categories: markup, programming
           plugin_languages_recent_days: 14
           plugin_languages_recent_load: 300
-          plugin_languages_threshold: 0%d
+          plugin_languages_threshold: 0%
 
           # Waka
           plugin_wakatime: yes
@@ -78,6 +79,27 @@ jobs:
           plugin_wakatime_languages_other: yes
           plugin_wakatime_languages_ignored: Other
           plugin_wakatime_token: ${{ secrets.WAKATIME_API_KEY }}
+
+      - name: Validar y publicar las métricas del perfil
+        run: |
+          python3 - <<'PY'
+          import re
+          from xml.etree import ElementTree
+
+          raiz = ElementTree.parse("/metrics_renders/github-metrics.svg").getroot()
+          texto = " ".join(" ".join(raiz.itertext()).split())
+          if not re.search(r"\b[1-9]\d* Languages?\b", texto) or "No push activity found" in texto:
+              raise SystemExit("GitHub devolvió la sección de lenguajes vacía.")
+          if not re.search(r"~[0-9]+(?:[.,][0-9]+)? coding hours recorded", texto) or "NaN" in texto:
+              raise SystemExit("WakaTime devolvió estadísticas incompletas.")
+          PY
+          cp /metrics_renders/github-metrics.svg github-metrics.svg
+          git add -- github-metrics.svg
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Actualizar las métricas del perfil'
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       #- name: Youtube Music - Recently listed
       #  uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # v3.34
