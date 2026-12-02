@@ -50,6 +50,7 @@ jobs:
           # Stats
           # base: ""
           # base: header, metadata
+          repositories_batch: 10
           base: header, repositories
           base_hireable: yes
           config_octicon: yes
